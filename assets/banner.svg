@@ -22,6 +22,11 @@
       <stop offset="0.7" stop-color="#e8fbff" stop-opacity="0.95"/>
       <stop offset="1" stop-color="#7fdbff" stop-opacity="0"/>
     </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#e2eef6"/>
+      <stop offset="1" stop-color="#93aebf"/>
+    </linearGradient>
     <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="10" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
@@ -43,20 +48,27 @@
   <circle cx="235" cy="200" r="112" fill="none" stroke="#ffd9a0" stroke-width="1.5" opacity="0.55"/>
 
   <g fill="none" stroke="url(#wave)" stroke-linecap="round" filter="url(#glow)">
-    <path d="M 60 250 C 200 196, 340 300, 500 228 S 820 300, 1160 210" stroke-width="3.5"/>
-    <path d="M 40 288 C 190 236, 350 336, 520 268 S 840 336, 1170 252" stroke-width="2.2" opacity="0.75"/>
-    <path d="M 80 214 C 210 168, 330 258, 470 196" stroke-width="1.6" opacity="0.6"/>
+    <path d="M 40 250 C 180 196, 320 300, 480 228 S 820 300, 1160 210" stroke-width="3.5"/>
+    <path d="M 30 292 C 180 240, 340 336, 520 268 S 850 336, 1170 254" stroke-width="2.2" opacity="0.75"/>
   </g>
 
-  <g stroke="#fff3d6" stroke-width="2" stroke-linecap="round" opacity="0.85" filter="url(#glow)">
-    <path d="M 150 120 L 196 166" fill="none"/>
-    <path d="M 320 118 L 274 164" fill="none"/>
-    <path d="M 235 78 L 235 128" fill="none"/>
+  <g transform="translate(235 200) rotate(-38)" filter="url(#glow)">
+    <rect x="-96" y="-7" width="60" height="14" rx="3" fill="#1b1117"/>
+    <rect x="-99" y="-9" width="8" height="18" rx="2" fill="#d4a441"/>
+    <g stroke="#9c2333" stroke-width="2" opacity="0.95">
+      <path d="M -92 -7 L -84 7 M -84 -7 L -76 7 M -76 -7 L -68 7 M -68 -7 L -60 7 M -60 -7 L -52 7 M -52 -7 L -44 7 M -44 -7 L -38 7"/>
+      <path d="M -92 7 L -84 -7 M -84 7 L -76 -7 M -76 7 L -68 -7 M -68 7 L -60 -7 M -60 7 L -52 -7 M -52 7 L -44 -7 M -44 7 L -38 -7"/>
+    </g>
+    <ellipse cx="-30" cy="0" rx="6.5" ry="19" fill="#d4a441" stroke="#8a5f1c" stroke-width="1"/>
+    <circle cx="-30" cy="0" r="3.2" fill="#5c3d12"/>
+    <path d="M -24 -10 L 74 -6 L 104 0 L 74 6 L -24 10 Z" fill="url(#steel)" stroke="#cfe0ea" stroke-width="0.6"/>
+    <path d="M -18 6 L -6 1 L 6 7 L 18 1 L 30 7 L 42 1 L 54 7 L 66 1 L 78 6" fill="none" stroke="#ffffff" stroke-width="1.7" opacity="0.95"/>
+    <path d="M -24 -6 L 96 -1" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.7"/>
   </g>
 
   <text x="470" y="120" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif" font-size="18" letter-spacing="7" fill="#8fe3ff">D S H · P L U G I N</text>
   <text x="466" y="224" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif" font-size="96" font-weight="900" fill="url(#title)" filter="url(#glow)">呼吸法</text>
   <text x="470" y="286" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif" font-size="46" font-weight="700" letter-spacing="6" fill="#fff4e6">插件出招特效</text>
   <rect x="472" y="312" width="360" height="2" fill="url(#wave)" opacity="0.8"/>
-  <text x="470" y="352" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif" font-size="19" letter-spacing="2" fill="#ffd7a1">全集中！每一次调用，都有自己的型。</text>
+  <text x="470" y="352" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif" font-size="19" letter-spacing="2" fill="#ffd7a1">全集中！日轮刀出鞘，每一次调用都是「柱」的一记型。</text>
 </svg>
