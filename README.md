@@ -1,18 +1,45 @@
+<div align="center">
+
+![呼吸法 · 插件出招特效](assets/banner.svg)
+
 # 呼吸法 · 插件出招特效
 
-> 把模型对**第三方 DSH 插件**的每次工具 / 技能调用，实时变成《鬼灭之刃》呼吸法风格的出招演出。
+**当模型召唤插件，屏幕化作战场。**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](CHANGELOG.md)
+[![DSH Plugin](https://img.shields.io/badge/DSH-plugin-red.svg)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
+[![Platform](https://img.shields.io/badge/platform-Web-orange.svg)](#)
 
-## ✨ 特性
+</div>
 
-- **呼吸实录悬浮球**：右下角面板记录每次第三方插件调用（插件、工具/技能、参数摘要、耗时、成败、结果摘录），可开关音效。
-- **出招横幅**：`X之呼吸 · 壹之型 · 招式名`；随任务内调用次数升级阶段——序（1–2 次）→ 中盘（3–5 次）→ 白热（6 次以上），粒子、冲击、色彩逐级增强。
-- **战斗对话**：等待超过约 8 秒、调用失败、进入中盘 / 白热时自动出现台词。
-- **奥义终结**：任务收尾时释放终之型；本任务未调用第三方插件则保持安静。
-- **音效可选**：WebAudio 音效默认关闭，在面板内手动开启。
-- **隐私友好**：宿主半经同源只读 SSE `/dsh-breath/stream` 推送，仅内存保存最近记录，不落盘；参数与结果做长度截断和敏感字段脱敏。
+> 模型每调用一次第三方插件，日志里就悄悄滚过一行字——它做了什么、花了多久、成了还是败了，你往往看不见。
+> 这个插件把那些藏在日志里的瞬间，**变成一场《鬼灭之刃》呼吸法风格的出招演出**：
+> 横幅亮起「X之呼吸 · 壹之型」，台词在等待时响起，任务收尾时一记奥义收刀。
+> 对 DSH 用户，它是一块看得见的插件调用仪表盘；对鬼灭粉丝，它是一次次藏在工具调用里的出招彩蛋。
+
+---
+
+## ⚔️ 这是什么
+
+把模型对**第三方 DSH 插件**的每一次工具 / 技能调用，实时变成《鬼灭之刃》呼吸法风格的出招演出。不改动插件本身，只在会话界面叠加一层「战斗表现」——你照常用 DSH，它负责让每一次调用都看得见、看得爽。
+
+## ✨ 你会看到什么
+
+- **呼吸实录悬浮球**：右下角面板记录每次第三方插件调用——插件名、工具 / 技能、参数摘要、耗时、成败、结果摘录，像一本战斗日志，可开关音效。
+- **出招横幅**：`X之呼吸 · 壹之型 · 招式名`。随任务内调用次数累积，招式从「序」升到「中盘」再到「白热」，粒子、冲击与色彩逐级加码。
+- **战斗对话**：等待超过约 8 秒、调用失败、进入中盘 / 白热时，自动冒出一句台词。
+- **奥义终结**：任务收尾时释放终之型；若本次任务没有调用任何第三方插件，则保持安静——不出空招。
+- **音效可选**：WebAudio 音效默认静音，在面板里手动开启，不给工作添乱。
+
+## 🎴 战斗阶段
+
+| 阶段 | 触发 | 演出强度 |
+|------|------|----------|
+| 序 | 1–2 次调用 | 微光初试 |
+| 中盘 | 3–5 次调用 | 粒子与台词登场 |
+| 白热 | 6 次以上 | 满屏冲击、色彩爆发 |
+| 奥义 | 任务收尾 | 终之型收刀 |
 
 ## 📦 安装
 
@@ -25,9 +52,9 @@ dsh plugin add github:hjyya/dsh-breath-show
 
 安装后**重启 DSH 一次**（应用菜单 → 退出并重启）即可加载界面半；宿主半在重启后监听会话事件。
 
-> 说明：本插件以 `@local/dsh-breath-show` 包名发布，`dsh.bundle` manifest 声明于 `package.json`，通过仓库内的 `cordis.patch.yml` 装配，符合 `dsh plugin add` 安装要求。
+> `package.json` 已声明 `dsh.bundle` manifest，通过仓库内的 `cordis.patch.yml` 装配，符合 `dsh plugin add` 安装要求。
 
-## 🎬 效果与判定范围
+## 🎯 判定范围
 
 - 只演出**第三方插件**的工具与技能；DSH 自带工具（`read`、`write`、`edit`、`web_search`、`present` 等）不触发。
 - `skill` / `tool-skill` 加载第三方技能时，归到对应插件（如 ponytail、archify、print3d、qwen-image、h3 等）。
@@ -37,7 +64,7 @@ dsh plugin add github:hjyya/dsh-breath-show
 
 ## 🔒 数据与隐私
 
-宿主半监听会话事件并通过同源只读 SSE `/dsh-breath/stream` 推送到页面；数据仅保存在内存，不落盘。参数与结果会做长度截断和敏感字段脱敏。
+宿主半监听会话事件，并通过同源只读 SSE `/dsh-breath/stream` 推送到页面；数据仅保存在内存，**不落盘**。参数与结果做长度截断和敏感字段脱敏，只发给已登录的 owner 会话。
 
 ## 🗂 目录结构
 
@@ -48,6 +75,7 @@ dsh-breath/
 ├── cordis.patch.yml    # dsh.bundle 装配清单
 ├── locale/             # 中英双语界面文案
 ├── docs/DETAIL.md      # 详细行为说明
+├── assets/banner.svg   # 项目横幅
 ├── icon.svg            # 图标
 ├── package.json        # dsh.bundle / dsh.client manifest
 └── LICENSE             # MIT 许可证
