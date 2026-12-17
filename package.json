@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-breath-show",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
-  "description": "Show third-party DSH plugin, tool and skill invocations as Demon Slayer style breath forms.",
+  "description": "把第三方 DSH 插件、工具与技能的调用演成《鬼灭之刃》呼吸法出招：14 种呼吸法、108 项原作招式专属特效、角色台词与奥义终结；点击字键可选招连续演示，悬浮球面板可查调用记录与开关音效。",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -19,11 +19,15 @@
     "icon.svg"
   ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
     }
   }
 }

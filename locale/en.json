@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Breath Forms — Plugin Cast Overlay",
-    "description": "Shows which third-party plugin tool or skill the model invoked, staged as breathing forms, battle lines and finishing moves."
+    "description": "Turns third-party DSH plugin, tool and skill calls into Demon Slayer style breath forms: 14 breathing styles, 108 original move effects, character battle lines and finishing ultimates. Click a style key to open the move menu and keep it open for consecutive demos."
   }
 }
