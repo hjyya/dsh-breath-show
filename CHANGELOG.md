@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-22
+
+### Added
+
+- 数字键快捷出招：面板打开时按 `1`–`9` 直接演示当前呼吸法对应招式，`0` 放奥义；焦点在输入框 / 文本域时不触发。
+- 可拖拽悬浮球：按住「呼吸实录」拖到任意位置并记住坐标，双击回右下角默认位。
+- 按呼吸法区分音效：14 种呼吸法各有音色（雷鸣 / 水流 / 火焰 / 破空…），默认静音，面板内手动开启并记住设置。
+- 配置页「特效规模」滑杆（40%–200%），调节粒子数量；低配机器或投屏演示可压低负载。
+- 配置跨设备同步：设置走 DSH 插件配置，可随 `config_sync` 同步；无 DSH 时回退本地保存。
+
+### Changed
+
+- 更新 `package.json` / `locale` / README 描述以反映 v1.2.0 新特性。
+- 更新 `docs/DETAIL.md` 行为说明。
+
+### Security
+
+- 两条本地路由（`/dsh-breath/stream` 与 `/dshb-config`）均保持 `auth: 'required'`，并共用 fail-closed 的 `connection.requestRejection(req)` 校验，延续 v1.1.2 的宿主准入加固。
+- `package.json` 保留 `engines.dsh >=0.2.3`，阻断会忽略 `WebRoute.auth` 的旧版 DSH 宿主安装。
+
 ## [1.1.2] - 2026-12-22
 
 ### Security

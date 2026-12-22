@@ -7,7 +7,7 @@
 **当模型召唤插件，屏幕化作战场。**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.2-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-green.svg)](CHANGELOG.md)
 [![DSH Plugin](https://img.shields.io/badge/DSH-plugin-red.svg)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 [![Platform](https://img.shields.io/badge/platform-Web-orange.svg)](#)
 
@@ -28,13 +28,15 @@
 
 ## ✨ 你会看到什么
 
-- **呼吸实录悬浮球**：右下角面板记录每次第三方插件调用——插件名、工具 / 技能、参数摘要、耗时、成败、结果摘录，像一本战斗日志；面板内还能开关音效、调节界面透明度。
+- **呼吸实录悬浮球**：右下角面板记录每次第三方插件调用——插件名、工具 / 技能、参数摘要、耗时、成败、结果摘录，像一本战斗日志；面板内还能开关音效、调节界面透明度。悬浮球可拖到任意位置并记住坐标，双击回右下角默认位。
 - **14 种呼吸法 · 108 项原作招式专属特效**：水之呼吸 13 项、雷之呼吸 10 项、日之呼吸 13 项……每一项招式都有独立的动作编排（横劈 / 回旋 / 突刺 / 连斩 / 落雷 / 月牙雨…）与定向粒子，配色与形态按原作描述重做，不再共用随机刀痕。完整对照见 [docs/EFFECTS.md](docs/EFFECTS.md)。
 - **出招横幅**：`X之呼吸 · 壹之型 · 招式名`。随任务内调用次数累积，招式从「序」升到「中盘」再到「白热」，粒子、冲击与色彩逐级加码。
 - **招式演示下拉**：在配置里点击呼吸法字键（或按方向键展开），弹出该呼吸法的招式菜单，点哪项就演示哪招、点「奥义」直接放终结技；菜单保持展开，可连续演示，再点字键 / 点外部 / 按 Esc 收起。
+- **数字键快捷出招**：面板打开时按 `1`–`9` 直接演示当前呼吸法对应招式，`0` 放奥义；焦点在输入框 / 文本域时不触发。
 - **战斗对话**：等待超过约 8 秒、调用失败、进入中盘 / 白热时，自动冒出一句角色台词。
 - **奥义终结**：任务收尾时释放终之型；若本次任务没有调用任何第三方插件，则保持安静——不出空招。
-- **音效与透明度可选**：WebAudio 音效默认静音，配置页新增 0%–70% 界面透明度滑杆，即时调整悬浮球、面板、招式菜单与台词框的透明程度并记住设置。
+- **按呼吸法区分音效**：14 种呼吸法各有音色（雷鸣 / 水流 / 火焰 / 破空…），WebAudio 默认静音，面板内手动开启并记住设置。
+- **特效规模与配置同步**：配置页「特效规模」滑杆（40%–200%）调节粒子数量，低配机器或投屏演示可压低负载；「界面透明度」滑杆（0%–70%）即时调整悬浮球、面板、招式菜单与台词框。设置走 DSH 插件配置，可随 `config_sync` 跨设备同步，无 DSH 时回退本地保存。
 
 想看完整的效果展示？打开项目自带的宣传页 [intro.html](intro.html)（适合静态托管预览）。
 
@@ -49,7 +51,7 @@
 
 ## 📦 安装
 
-前置要求：已安装 DSH，且 desktop profile 已链接本插件。
+前置要求：已安装 DSH >= 0.2.3，且 desktop profile 已链接本插件。
 
 ```bash
 # 从 GitHub 安装（包名保持 @local 作用域，不发布 npm）
@@ -70,13 +72,13 @@ dsh plugin add github:hjyya/dsh-breath-show
 
 ## 🔒 数据与隐私
 
-宿主半监听会话事件，并通过同源只读 SSE `/dsh-breath/stream` 推送到页面；数据仅保存在内存，**不落盘**。参数与结果做长度截断和敏感字段脱敏。路由已接入 DSH 0.2.3+ 宿主准入（`auth: 'required'` + `connection.requestRejection` fail-closed），仅服务已获宿主准入的会话，要求 DSH >= 0.2.3。
+宿主半监听会话事件，并通过同源 SSE `/dsh-breath/stream` 推送到页面；配置回写走同源 POST `/dshb-config`，只存设置项。调用记录仅保存在内存，**不落盘**；参数与结果做长度截断和敏感字段脱敏。两条本地路由均已接入 DSH 0.2.3+ 宿主准入（`auth: 'required'` + `connection.requestRejection` fail-closed），仅服务已获宿主准入的会话，要求 DSH >= 0.2.3。
 
 ## 🗂 目录结构
 
 ```
 dsh-breath/
-├── index.js            # 宿主半：事件监听、SSE 推送、会话状态
+├── index.js            # 宿主半：事件监听、SSE 推送、配置回写、会话状态
 ├── client.js           # 界面半：悬浮球、面板、横幅、108 招式特效与音效
 ├── cordis.patch.yml    # dsh.bundle 装配清单
 ├── locale/             # 中英双语界面文案

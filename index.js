@@ -4,11 +4,54 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const name = 'dsh-breath';
-export const inject = [];
+export const inject = ['webServer'];
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTE = '/dsh-breath';
+const CFG_ROUTE = '/dshb-config';
 const SELF_PKG = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).name; } catch { return ''; } })();
+
+// ponytail: 配置进 profile patch，靠 config_sync 跨设备同步；浏览器侧经 SSE hello 读、POST 回写。
+const CFG_DEFAULTS = {
+  mode: 'random',
+  picked: ['thunder', 'flame', 'water'],
+  scope: 'thirdparty',
+  dwellFx: 1600,
+  dwellSpeech: 2600,
+  uiAlpha: 10,
+  sound: false,
+  fxScale: 1,
+  pillX: null,
+  pillY: null,
+};
+const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
+const normalizeCfg = (v) => {
+  const s = v && typeof v === 'object' ? v : {};
+  const picked = Array.isArray(s.picked) && s.picked.length ? s.picked.filter((k) => typeof k === 'string') : CFG_DEFAULTS.picked;
+  return {
+    mode: s.mode === 'pick' ? 'pick' : 'random',
+    picked: picked.slice(0, 14),
+    scope: s.scope === 'all' ? 'all' : 'thirdparty',
+    dwellFx: clamp(s.dwellFx, 600, 5000, CFG_DEFAULTS.dwellFx),
+    dwellSpeech: clamp(s.dwellSpeech, 800, 8000, CFG_DEFAULTS.dwellSpeech),
+    uiAlpha: clamp(s.uiAlpha, 0, 70, CFG_DEFAULTS.uiAlpha),
+    sound: s.sound === true,
+    fxScale: clamp(s.fxScale, 0.4, 2, CFG_DEFAULTS.fxScale),
+    pillX: Number.isFinite(s.pillX) ? clamp(s.pillX, 0, 100000, 0) : null,
+    pillY: Number.isFinite(s.pillY) ? clamp(s.pillY, 0, 100000, 0) : null,
+  };
+};
+// 零依赖 Standard Schema：cordis 在激活时用它校验 patch 里的 config 块
+export const Config = {
+  '~standard': {
+    version: 1,
+    vendor: 'dsh-breath',
+    validate(value) {
+      try { return { value: normalizeCfg(value) }; }
+      catch (err) { return { issues: [{ message: String((err && err.message) || err) }] }; }
+    },
+  },
+};
 
 // DSH core tools: never perform for these. The skill tool is handled separately
 // because it can load a third-party skill.
@@ -187,10 +230,13 @@ const resolveProfileDir = () => {
   return '';
 };
 
-export function apply(ctx) {
+export function apply(ctx, config) {
   const profileDir = resolveProfileDir();
   const profilePkg = profileDir ? readJson(path.join(profileDir, 'package.json'), {}) : {};
   const thirdPartyPkgs = Object.keys(profilePkg?.dependencies || {}).filter((p) => p && !p.startsWith('@deepseek-ai/') && p !== SELF_PKG);
+
+  // live cfg：以 patch config 为准，浏览器改配置后经 POST 回写并原地更新（Config 全 volatile 语义，不重启）
+  let liveCfg = normalizeCfg(config);
 
   /** @type {Map<string, {pkg:string, hits:number}[]>} */
   const toolMap = new Map();
@@ -328,6 +374,7 @@ export function apply(ctx) {
     plugins: thirdPartyPkgs.map((pkg) => ({ pkg, label: labelOf(pkg) })),
     skills: Array.from(skillMap.entries()).map(([skill, pkg]) => ({ skill, pkg })),
     history: history.slice(-40),
+    config: liveCfg,
   });
 
   const broadcast = (payload, remember = true) => {
@@ -342,21 +389,26 @@ export function apply(ctx) {
     }
   };
 
-  const stream = (req, res) => {
-    // DSH 宿主路由准入：fail-closed，缺失 connection / requestRejection 时一律拒绝，
-    // 避免低版本宿主或任意网页对本地回环 SSE 接口发起跨域读取。
+  // DSH 宿主路由准入：fail-closed。两条本地路由（SSE + 配置回写）共用，
+  // 缺 connection / requestRejection 或宿主明确拒绝时一律 403，防止任意网页读取回环接口。
+  const admitRequest = (req, res) => {
     const conn = ctx.connection;
     if (!conn || typeof conn.requestRejection !== 'function') {
       res.writeHead(403);
       res.end('Forbidden');
-      return;
+      return false;
     }
     const rejection = conn.requestRejection(req);
     if (rejection) {
       res.writeHead(rejection);
       res.end('Forbidden');
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const stream = (req, res) => {
+    if (!admitRequest(req, res)) return;
     let url;
     try { url = new URL(req.url || '/', 'http://127.0.0.1'); } catch { res.statusCode = 400; res.end(); return; }
     if (!url.pathname.startsWith(ROUTE)) { res.statusCode = 404; res.end(); return; }
@@ -379,14 +431,48 @@ export function apply(ctx) {
     req.on('error', close);
   };
 
-  // 接入 DSH 0.2.3+ 宿主路由准入：auth: 'required' + handler 内 requestRejection fail-closed，
-  // 配合 package.json 的 engines.dsh >=0.2.3 阻断旧版宿主绕过 WebRoute.auth。
+  // 配置回写：浏览器把整份配置 POST 过来 → configEditor.edit 写进 profile patch（config_sync 可跨设备同步）。
+  // SSE 与配置回写均为 DSH 0.2.3+ 宿主准入路由（auth: 'required' + handler 内 fail-closed 校验）。
+  const configHandler = async (req, res) => {
+    if (!admitRequest(req, res)) return;
+    if ((req.method || '').toUpperCase() !== 'POST') { res.statusCode = 405; res.end(); return; }
+    let raw = '';
+    try { for await (const chunk of req) raw += chunk; } catch { /* ignore */ }
+    let body;
+    try { body = JSON.parse(raw || '{}'); } catch { res.statusCode = 400; res.end(); return; }
+    const next = normalizeCfg({ ...liveCfg, ...body });
+    const editor = ctx.get('configEditor');
+    const entry = ctx.fiber && ctx.fiber.entry;
+    if (!editor || entry === undefined) {
+      liveCfg = next; // 内存兜底（profile 不可写时）
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, persisted: false, config: liveCfg }));
+      return;
+    }
+    try {
+      await editor.edit(entry, (current) => ({ ...(current || {}), ...next }));
+      liveCfg = next;
+      broadcast({ kind: 'config', config: liveCfg }, false);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, persisted: true, config: liveCfg }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: String((err && err.message) || err) }));
+    }
+  };
+
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(() => webCtx.webServer.register({
       kind: 'prefix',
       path: ROUTE,
       auth: 'required',
       handler: stream,
+    }));
+    webCtx.effect(() => webCtx.webServer.register({
+      kind: 'exact',
+      path: CFG_ROUTE,
+      auth: 'required',
+      handler: configHandler,
     }));
   });
 

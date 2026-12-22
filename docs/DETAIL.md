@@ -9,6 +9,11 @@
 - 战斗对话：等待较久、调用失败、进入中盘 / 白热时自动冒出一句台词。
 - 奥义终结：本次任务收尾时释放终之型奥义；任务中没调用任何第三方插件时保持安静。
 - 可选的 WebAudio 音效（默认静音，点悬浮球面板里的「音效」开启）。
+- 特效规模滑杆（40%–200%）：调节粒子数量，低配机器或投屏演示可压低负载。
+- 按呼吸法区分音色：雷 / 水 / 炎 / 风等各有不同音效质感。
+- 悬浮球可拖动并记住位置，双击归位到右下角。
+- 面板打开时按数字键 `1`–`9` 演示当前呼吸法对应招式、`0` 放奥义。
+- 设置项走 DSH 插件配置（可随 `config_sync` 同步），无 DSH 时回退到本地保存；改动即时下发到已打开页面。
 
 ## 判定范围
 
@@ -18,4 +23,4 @@
 
 ## 数据来源
 
-Host 半监听 `session/event` 的 `tool/call`、`tool/result`、`turn/end`，通过同源只读 SSE 路由 `/dsh-breath/stream` 推送给界面。推流只发给已登录的 owner 会话，数据仅保存在内存，不落盘。
+Host 半监听 `session/event` 的 `tool/call`、`tool/result`、`turn/end`，通过同源 SSE 路由 `/dsh-breath/stream` 推送给界面。SSE 与配置回写 `POST /dshb-config` 均接入 DSH 0.2.3+ 宿主准入（`auth: 'required'` + handler 内 `connection.requestRejection` fail-closed），只服务已获宿主准入的会话。调用数据仅保存在内存，不落盘；设置只存配置项，不收集调用记录。

@@ -4,7 +4,8 @@ window.__ModuleLoader__.load({
     const React = require('react');
     const h = React.createElement;
     const { useEffect, useRef } = React;
-    const ROUTE = '/dsh-breath/stream';
+  const ROUTE = '/dsh-breath/stream';
+    const CFG_ROUTE = '/dshb-config';
     const CN_NUM = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖', '拾', '拾壹', '拾贰'];
 
     // 14 种呼吸法，每种绑定一位原著角色；style 决定刀痕与粒子形态
@@ -153,8 +154,26 @@ window.__ModuleLoader__.load({
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const hash = (s) => { let x = 2166136261; for (let i = 0; i < String(s).length; i++) { x ^= String(s).charCodeAt(i); x = Math.imul(x, 16777619); } return Math.abs(x); };
 
-    // ponytail: 配置存 localStorage 少量键，升级路径 = DSH Config schema 后再迁
-    let cfg = { mode: 'random', picked: ['thunder', 'flame', 'water'], scope: 'thirdparty', dwellFx: 1600, dwellSpeech: 2600, uiAlpha: 10 };
+    // ponytail: 配置以宿主 profile patch 为准（SSE hello 下发 + POST 回写，config_sync 可跨设备同步）；localStorage 仅作离线兜底
+    const CFG_DEFAULTS = { mode: 'random', picked: ['thunder', 'flame', 'water'], scope: 'thirdparty', dwellFx: 1600, dwellSpeech: 2600, uiAlpha: 10, sound: false, fxScale: 1, pillX: null, pillY: null };
+    let cfg = { ...CFG_DEFAULTS };
+    const clamp = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
+    const normCfg = (v) => {
+      const s = v && typeof v === 'object' ? v : {};
+      const picked = Array.isArray(s.picked) && s.picked.length ? s.picked.filter((k) => BREATHS[k]) : CFG_DEFAULTS.picked;
+      return {
+        mode: s.mode === 'pick' ? 'pick' : 'random',
+        picked: picked.slice(0, 14),
+        scope: s.scope === 'all' ? 'all' : 'thirdparty',
+        dwellFx: clamp(s.dwellFx, 600, 5000, CFG_DEFAULTS.dwellFx),
+        dwellSpeech: clamp(s.dwellSpeech, 800, 8000, CFG_DEFAULTS.dwellSpeech),
+        uiAlpha: clamp(s.uiAlpha, 0, 70, CFG_DEFAULTS.uiAlpha),
+        sound: s.sound === true,
+        fxScale: clamp(s.fxScale, 0.4, 2, CFG_DEFAULTS.fxScale),
+        pillX: Number.isFinite(s.pillX) ? clamp(s.pillX, 0, 100000, 0) : null,
+        pillY: Number.isFinite(s.pillY) ? clamp(s.pillY, 0, 100000, 0) : null,
+      };
+    };
     const loadCfg = () => {
       try {
         const mode = localStorage.getItem('dshb.mode');
@@ -163,16 +182,24 @@ window.__ModuleLoader__.load({
         const fx = parseInt(localStorage.getItem('dshb.dwellFx'), 10);
         const sp = parseInt(localStorage.getItem('dshb.dwellSpeech'), 10);
         const ua = parseInt(localStorage.getItem('dshb.uiAlpha'), 10);
-        cfg = {
-          mode: mode === 'pick' ? 'pick' : 'random',
-          picked: Array.isArray(picked) && picked.length ? picked.filter((k) => BREATHS[k]) : ['thunder', 'flame', 'water'],
-          scope: scope === 'all' ? 'all' : 'thirdparty',
-          dwellFx: fx >= 600 && fx <= 5000 ? fx : 1600,
-          dwellSpeech: sp >= 800 && sp <= 8000 ? sp : 2600,
-          uiAlpha: ua >= 0 && ua <= 70 ? ua : 10,
-        };
+        const sc = parseFloat(localStorage.getItem('dshb.fxScale'), 10);
+        const px = localStorage.getItem('dshb.pillX');
+        const py = localStorage.getItem('dshb.pillY');
+        cfg = normCfg({
+          mode: mode ?? undefined,
+          picked: Array.isArray(picked) ? picked : undefined,
+          scope: scope ?? undefined,
+          dwellFx: Number.isNaN(fx) ? undefined : fx,
+          dwellSpeech: Number.isNaN(sp) ? undefined : sp,
+          uiAlpha: Number.isNaN(ua) ? undefined : ua,
+          sound: localStorage.getItem('dshb.sound') === '1',
+          fxScale: Number.isNaN(sc) ? undefined : sc,
+          pillX: px == null ? null : Number(px),
+          pillY: py == null ? null : Number(py),
+        });
       } catch { /* ignore */ }
     };
+    let cfgPostTimer = 0;
     const saveCfg = () => {
       try {
         localStorage.setItem('dshb.mode', cfg.mode);
@@ -181,7 +208,18 @@ window.__ModuleLoader__.load({
         localStorage.setItem('dshb.dwellFx', String(cfg.dwellFx));
         localStorage.setItem('dshb.dwellSpeech', String(cfg.dwellSpeech));
         localStorage.setItem('dshb.uiAlpha', String(cfg.uiAlpha));
+        localStorage.setItem('dshb.sound', cfg.sound ? '1' : '0');
+        localStorage.setItem('dshb.fxScale', String(cfg.fxScale));
+        if (cfg.pillX == null) localStorage.removeItem('dshb.pillX'); else localStorage.setItem('dshb.pillX', String(cfg.pillX));
+        if (cfg.pillY == null) localStorage.removeItem('dshb.pillY'); else localStorage.setItem('dshb.pillY', String(cfg.pillY));
       } catch { /* ignore */ }
+      // 回写宿主（防抖 400ms），让配置进 profile patch 供 config_sync 同步
+      clearTimeout(cfgPostTimer);
+      cfgPostTimer = setTimeout(() => {
+        try {
+          fetch(CFG_ROUTE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) }).catch(() => {});
+        } catch { /* ignore */ }
+      }, 400);
     };
     const pickBreaths = () => {
       // 自选多选：每次只从勾选项里随机出一条，绝不混播
@@ -250,15 +288,44 @@ window.__ModuleLoader__.load({
           o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur + 0.02);
         } catch { /* ignore */ }
       }
-      call(phase) { this.noise(0.32 + phase * 0.05, 2400, 220, 0.07 + phase * 0.02, 1.4); this.tone(520 + phase * 90, 160, 0.22, 0.035, 'triangle'); }
+      // 每系不同音色：f0/f1 扫频、波形、噪声亮度，均随 phase 加力
+      call(phase, breath) {
+        const v = breath ? breath.key : '';
+        const s = SOUND_OF[v] || SOUND_OF._;
+        const g = 0.05 + phase * 0.015;
+        this.noise(s.dur + phase * 0.04, s.nf0, s.nf1, g, s.q);
+        this.tone(s.t0 + phase * s.step, s.t1, s.td, s.gain, s.type);
+        if (s.echo) setTimeout(() => this.tone(s.t0 * 0.75, s.t1, s.td * 1.3, s.gain * 0.6, s.type), 90);
+      }
       win() { this.tone(880, 1320, 0.18, 0.035, 'sine'); this.noise(0.2, 4200, 900, 0.045, 2); }
       fail() { this.tone(180, 70, 0.28, 0.06, 'sawtooth'); }
-      ultimate() {
-        this.noise(0.7, 3000, 90, 0.12, 1.1);
-        this.tone(110, 38, 0.75, 0.11, 'sawtooth');
-        setTimeout(() => this.tone(1040, 1560, 0.28, 0.04, 'sine'), 240);
+      ultimate(breath) {
+        const v = breath ? breath.key : '';
+        const s = SOUND_OF[v] || SOUND_OF._;
+        this.noise(0.72, s.nf0 * 1.1, 70, 0.12, s.q);
+        this.tone(Math.max(70, s.t0 * 0.24), 38, 0.78, 0.11, s.type);
+        setTimeout(() => this.tone(s.t0 * 1.6, s.t0 * 2.2, 0.3, 0.045, s.type), 240);
       }
     }
+
+    // 14 系音色指纹（独立于画面配色）：nf0→nf1 噪声扫频、t0→t1 振荡扫频、波形
+    const SOUND_OF = {
+      _:     { dur: 0.34, nf0: 2400, nf1: 220, q: 1.4, t0: 520, t1: 160, step: 90, td: 0.22, gain: 0.035, type: 'triangle' },
+      sun:   { dur: 0.30, nf0: 3200, nf1: 400, q: 1.2, t0: 660, t1: 220, step: 110, td: 0.20, gain: 0.04, type: 'sine', echo: true },
+      flame: { dur: 0.42, nf0: 1400, nf1: 180, q: 0.8, t0: 300, t1: 90, step: 55, td: 0.28, gain: 0.05, type: 'sawtooth' },
+      water: { dur: 0.30, nf0: 2600, nf1: 900, q: 2.2, t0: 720, t1: 480, step: 70, td: 0.24, gain: 0.03, type: 'sine', echo: true },
+      thunder:{ dur: 0.22, nf0: 5200, nf1: 300, q: 0.6, t0: 180, t1: 60, step: 40, td: 0.14, gain: 0.065, type: 'square', echo: true },
+      wind:  { dur: 0.44, nf0: 900, nf1: 1500, q: 1.0, t0: 420, t1: 620, step: 60, td: 0.30, gain: 0.028, type: 'triangle' },
+      mist:  { dur: 0.38, nf0: 1100, nf1: 600, q: 2.6, t0: 480, t1: 360, step: 45, td: 0.28, gain: 0.026, type: 'sine' },
+      insect:{ dur: 0.24, nf0: 4200, nf1: 2600, q: 3.2, t0: 1100, t1: 900, step: 120, td: 0.12, gain: 0.04, type: 'square', echo: true },
+      flower:{ dur: 0.34, nf0: 3000, nf1: 1200, q: 1.8, t0: 640, t1: 880, step: 80, td: 0.24, gain: 0.03, type: 'sine', echo: true },
+      stone: { dur: 0.40, nf0: 700, nf1: 120, q: 0.7, t0: 240, t1: 70, step: 40, td: 0.30, gain: 0.06, type: 'sawtooth' },
+      serpent:{ dur: 0.36, nf0: 1800, nf1: 500, q: 2.0, t0: 560, t1: 240, step: 75, td: 0.26, gain: 0.035, type: 'triangle', echo: true },
+      beast: { dur: 0.38, nf0: 1000, nf1: 260, q: 0.9, t0: 200, t1: 80, step: 35, td: 0.30, gain: 0.058, type: 'sawtooth' },
+      moon:  { dur: 0.40, nf0: 2200, nf1: 1400, q: 2.4, t0: 880, t1: 660, step: 60, td: 0.32, gain: 0.028, type: 'sine', echo: true },
+      sound: { dur: 0.30, nf0: 2600, nf1: 1600, q: 1.6, t0: 780, t1: 1180, step: 95, td: 0.22, gain: 0.035, type: 'sine', echo: true },
+      love:  { dur: 0.36, nf0: 2000, nf1: 1100, q: 1.8, t0: 620, t1: 930, step: 70, td: 0.28, gain: 0.032, type: 'sine', echo: true },
+    };
 
     // ———— 招式专属演出：每个呼吸法的每一项剑型/之舞各有一条动作编排，与 BREATHS[key].forms 一一对应 ————
     // 角度约定：0=横斩(右向)，正角向上斜斩，±1.57=竖劈；dx/dy 为相对落点的偏移；P 为定向粒子爆发
@@ -611,7 +678,8 @@ window.__ModuleLoader__.load({
         this.spawn(breath, this.reduce ? 30 : 220, f.x, f.y, 1.9);
       }
       spawn(breath, n, x, y, power = 1, dark = false, opts) {
-        const cap = this.reduce ? Math.min(n, 24) : n;
+        // 特效规模滑杆：按 cfg.fxScale 缩放粒子数（降档时 prefers-reduced-motion 仍硬封顶）
+        const cap = Math.max(1, Math.round((this.reduce ? Math.min(n, 24) : n) * cfg.fxScale));
         const o = opts || {};
         for (let i = 0; i < cap; i++) {
           // 定向粒子：给了 angle 就沿该方向扇形喷射；否则四散
@@ -1392,9 +1460,9 @@ window.__ModuleLoader__.load({
         this.reconnect = 0;
         this.destroyed = false;
         this.soundOn = false;
-        try { this.soundOn = localStorage.getItem('dshb.sound') === '1'; } catch { /* ignore */ }
-        this.sound.on = this.soundOn;
         loadCfg();
+        this.soundOn = cfg.sound;
+        this.sound.on = cfg.sound;
         loadDlgOverrides();
         this.mount();
       }
@@ -1580,7 +1648,8 @@ window.__ModuleLoader__.load({
                   <label><span>特效停留</span><input type="range" class="dshb-dfx" min="600" max="5000" step="100"><b class="dshb-dfxv"></b></label>
                   <label><span>台词停留</span><input type="range" class="dshb-dsp" min="800" max="8000" step="200"><b class="dshb-dspv"></b></label>
                   <label><span>界面透明度</span><input type="range" class="dshb-alpha" min="0" max="70" step="5"><b class="dshb-alphav"></b></label>
-                  <p class="dshb-note">停留时间到后自动淡出；范围切换即时生效。</p>
+                  <label><span>特效规模</span><input type="range" class="dshb-fxscale" min="40" max="200" step="10"><b class="dshb-fxscalev"></b></label>
+                  <p class="dshb-note">停留时间到后自动淡出；特效规模按百分比缩放粒子数，低配可调低。悬浮球可拖动，位置自动记住。</p>
                 </div>
                 <div class="dshb-dlg">
                   <div class="dshb-dlg-pick"><span>对白配置</span><select class="dshb-dlg-char" aria-label="选择角色"></select></div>
@@ -1609,6 +1678,7 @@ window.__ModuleLoader__.load({
         this.result = this.shell.querySelector('.dshb-result');
         this.sr = this.shell.querySelector('.dshb-sr');
         this.pill = this.shell.querySelector('.dshb-pill');
+        this.hud = this.shell.querySelector('.dshb-hud');
         this.panel = this.shell.querySelector('.dshb-panel');
         this.rows = this.shell.querySelector('.dshb-rows');
         this.soundBtn = this.shell.querySelector('.dshb-sound');
@@ -1622,6 +1692,8 @@ window.__ModuleLoader__.load({
         this.dfxv = this.shell.querySelector('.dshb-dfxv');
         this.dspv = this.shell.querySelector('.dshb-dspv');
         this.alphav = this.shell.querySelector('.dshb-alphav');
+        this.fxscale = this.shell.querySelector('.dshb-fxscale');
+        this.fxscalev = this.shell.querySelector('.dshb-fxscalev');
         this.modeBtns = Array.from(this.shell.querySelectorAll('.dshb-modes button'));
         this.tabBtns = Array.from(this.shell.querySelectorAll('.dshb-tabs button'));
         this.tabBodies = Array.from(this.shell.querySelectorAll('.dshb-tab-body'));
@@ -1643,15 +1715,67 @@ window.__ModuleLoader__.load({
         }).join('');
         this.fx = new Fx(this.canvas);
         this.pill.addEventListener('click', () => {
+          if (Date.now() - (this._dragAt || 0) < 300) return; // 刚拖完，吞掉 click
           this.panelOpen = !this.panelOpen;
           this.panel.classList.toggle('open', this.panelOpen);
           this.pill.setAttribute('aria-expanded', String(this.panelOpen));
           if (this.panelOpen) this.renderRows(); else this.flyHide(true);
         });
+        this.pill.addEventListener('dblclick', () => {
+          cfg.pillX = null; cfg.pillY = null;
+          saveCfg(); this.applyPillPos();
+        });
+        // 悬浮球拖拽：按住 pill 超过阈值才移动，位置存进配置（跨设备同步）；轻点仍开面板
+        this._pillDrag = (e) => {
+          if (e.button !== 0) return;
+          const hud = this.hud;
+          const startX = e.clientX, startY = e.clientY;
+          const rect = hud.getBoundingClientRect();
+          const ox = startX - rect.left, oy = startY - rect.top;
+          let moved = false;
+          const move = (ev) => {
+            if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+            moved = true;
+            const x = Math.max(0, Math.min(window.innerWidth - rect.width, ev.clientX - ox));
+            const y = Math.max(0, Math.min(window.innerHeight - rect.height, ev.clientY - oy));
+            hud.style.right = 'auto'; hud.style.bottom = 'auto';
+            hud.style.left = `${x}px`; hud.style.top = `${y}px`;
+          };
+          const up = () => {
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', up);
+            document.removeEventListener('pointercancel', up);
+            if (moved) {
+              const r = hud.getBoundingClientRect();
+              cfg.pillX = Math.round(r.left); cfg.pillY = Math.round(r.top);
+              saveCfg();
+              this._dragAt = Date.now();
+            }
+          };
+          document.addEventListener('pointermove', move);
+          document.addEventListener('pointerup', up);
+          document.addEventListener('pointercancel', up);
+        };
+        this.pill.addEventListener('pointerdown', this._pillDrag);
+        this.applyPillPos();
+        // 演示快捷键：面板打开且焦点不在输入控件时，数字 1-9 演示当前呼吸法对应招式，0 = 奥义
+        this._hotkey = (e) => {
+          if (!this.panelOpen || e.ctrlKey || e.altKey || e.metaKey) return;
+          if (!/^[0-9]$/.test(e.key)) return;
+          const t = e.target;
+          if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+          const key = this.fly.dataset.key || cfg.picked[0] || BREATH_ORDER[0];
+          const breath = BREATHS[key]; if (!breath) return;
+          e.preventDefault();
+          const n = Number(e.key);
+          if (n === 0) this.demoMove(key, breath.forms.length);
+          else if (n <= breath.forms.length) this.demoMove(key, n - 1);
+        };
+        document.addEventListener('keydown', this._hotkey);
         this.soundBtn.addEventListener('click', () => {
           if (!this.sound.enable()) return;
           this.soundOn = !this.soundOn; this.sound.on = this.soundOn;
-          try { localStorage.setItem('dshb.sound', this.soundOn ? '1' : '0'); } catch { /* ignore */ }
+          cfg.sound = this.soundOn; saveCfg();
           this.renderSound();
         });
         this.shell.querySelector('.dshb-clear').addEventListener('click', () => { this.log = []; this.renderRows(); this.renderPill(); });
@@ -1701,6 +1825,7 @@ window.__ModuleLoader__.load({
         this.dfx.addEventListener('input', () => { cfg.dwellFx = Number(this.dfx.value); saveCfg(); this.renderDwell(); });
         this.dsp.addEventListener('input', () => { cfg.dwellSpeech = Number(this.dsp.value); saveCfg(); this.renderDwell(); });
         this.alpha.addEventListener('input', () => { cfg.uiAlpha = Number(this.alpha.value); saveCfg(); this.renderDwell(); });
+        this.fxscale.addEventListener('input', () => { cfg.fxScale = Number(this.fxscale.value) / 100; saveCfg(); this.renderDwell(); });
         this.tabBtns.forEach((btn) => btn.addEventListener('click', () => this.switchTab(btn.dataset.tab)));
         this.dlgCharSel.addEventListener('change', () => this.renderDlgEditor());
         this.shell.querySelector('.dshb-dlg-save').addEventListener('click', () => this.saveDlgEditor());
@@ -1755,6 +1880,7 @@ window.__ModuleLoader__.load({
         this.dfx.value = String(cfg.dwellFx); this.dfxv.textContent = `${cfg.dwellFx}ms`;
         this.dsp.value = String(cfg.dwellSpeech); this.dspv.textContent = `${cfg.dwellSpeech}ms`;
         this.alpha.value = String(cfg.uiAlpha); this.alphav.textContent = `${cfg.uiAlpha}%`;
+        this.fxscale.value = String(Math.round(cfg.fxScale * 100)); this.fxscalev.textContent = `${Math.round(cfg.fxScale * 100)}%`;
         this.shell.style.setProperty('--ui-a', String((100 - cfg.uiAlpha) / 100));
         this.shell.style.setProperty('--fade', `${Math.min(900, Math.max(200, Math.round(cfg.dwellSpeech * 0.18)))}ms`);
       }
@@ -1782,8 +1908,27 @@ window.__ModuleLoader__.load({
       }
       handleHello(snap) {
         if (!snap || !Array.isArray(snap.history)) return;
+        if (snap.config) this.applyRemoteCfg(snap.config);
         for (const ev of snap.history) this.pushLog(ev, false);
         this.renderRows(); this.renderPill();
+      }
+      applyRemoteCfg(remote) {
+        const next = normCfg(remote);
+        const changed = JSON.stringify(next) !== JSON.stringify(cfg);
+        cfg = next;
+        this.soundOn = cfg.sound; this.sound.on = cfg.sound;
+        if (!changed) return;
+        this.renderSound(); this.renderChoose(); this.renderDwell(); this.applyPillPos();
+      }
+      applyPillPos() {
+        if (!this.hud) return;
+        if (cfg.pillX != null && cfg.pillY != null) {
+          this.hud.style.right = 'auto'; this.hud.style.bottom = 'auto';
+          this.hud.style.left = `${cfg.pillX}px`; this.hud.style.top = `${cfg.pillY}px`;
+        } else {
+          this.hud.style.left = ''; this.hud.style.top = '';
+          this.hud.style.right = ''; this.hud.style.bottom = '';
+        }
       }
       pushLog(ev) {
         if (ev.kind === 'call') {
@@ -1799,6 +1944,7 @@ window.__ModuleLoader__.load({
       visible(ev) { return !(ev && ev.origin === 'builtin' && cfg.scope !== 'all'); }
       handle(ev) {
         if (!ev || !ev.kind) return;
+        if (ev.kind === 'config') { this.applyRemoteCfg(ev.config); return; }
         if (!this.visible(ev)) return;
         this.pushLog(ev);
         if (ev.kind === 'call') this.onCall(ev);
@@ -1854,7 +2000,7 @@ window.__ModuleLoader__.load({
           if (idx === 0) this.fx.slash(b, phase, bi);
           else this.later(() => this.fx.slash(b, Math.max(1, phase - 1), bi), idx * 130);
         });
-        this.sound.call(phase);
+        this.sound.call(phase, breath);
         const src = ev.origin === 'builtin' ? 'DSH 核心' : (ev.label || '扩展');
         const combo = keys.length > 1 ? `<span class="dshb-chip">${keys.length} 呼吸法连携</span>` : '';
         this.showTitle(
@@ -1893,7 +2039,7 @@ window.__ModuleLoader__.load({
       playUltimate(breath, count, src) {
         makeStyle(this.shell, breath);
         this.fx.ultimate(breath);
-        this.sound.ultimate();
+        this.sound.ultimate(breath);
         this.shell.classList.add('ult');
         clearTimeout(this.ultTimer);
         this.ultTimer = this.later(() => this.shell.classList.remove('ult'), 2550);
@@ -1983,6 +2129,8 @@ window.__ModuleLoader__.load({
       destroy() {
         this.destroyed = true;
         document.removeEventListener('pointerdown', this._flyOutside, true);
+        if (this._pillDrag) this.pill.removeEventListener('pointerdown', this._pillDrag);
+        if (this._hotkey) document.removeEventListener('keydown', this._hotkey);
         for (const id of this.timers) clearTimeout(id);
         this.timers.clear();
         for (const v of this.active.values()) clearTimeout(v.timer);
