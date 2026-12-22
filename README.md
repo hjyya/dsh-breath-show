@@ -7,7 +7,7 @@
 **当模型召唤插件，屏幕化作战场。**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.1-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.2-green.svg)](CHANGELOG.md)
 [![DSH Plugin](https://img.shields.io/badge/DSH-plugin-red.svg)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 [![Platform](https://img.shields.io/badge/platform-Web-orange.svg)](#)
 
@@ -70,7 +70,7 @@ dsh plugin add github:hjyya/dsh-breath-show
 
 ## 🔒 数据与隐私
 
-宿主半监听会话事件，并通过同源只读 SSE `/dsh-breath/stream` 推送到页面；数据仅保存在内存，**不落盘**。参数与结果做长度截断和敏感字段脱敏，只发给已登录的 owner 会话。
+宿主半监听会话事件，并通过同源只读 SSE `/dsh-breath/stream` 推送到页面；数据仅保存在内存，**不落盘**。参数与结果做长度截断和敏感字段脱敏。路由已接入 DSH 0.2.3+ 宿主准入（`auth: 'required'` + `connection.requestRejection` fail-closed），仅服务已获宿主准入的会话，要求 DSH >= 0.2.3。
 
 ## 🗂 目录结构
 

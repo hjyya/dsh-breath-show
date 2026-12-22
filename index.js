@@ -343,6 +343,20 @@ export function apply(ctx) {
   };
 
   const stream = (req, res) => {
+    // DSH 宿主路由准入：fail-closed，缺失 connection / requestRejection 时一律拒绝，
+    // 避免低版本宿主或任意网页对本地回环 SSE 接口发起跨域读取。
+    const conn = ctx.connection;
+    if (!conn || typeof conn.requestRejection !== 'function') {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+    const rejection = conn.requestRejection(req);
+    if (rejection) {
+      res.writeHead(rejection);
+      res.end('Forbidden');
+      return;
+    }
     let url;
     try { url = new URL(req.url || '/', 'http://127.0.0.1'); } catch { res.statusCode = 400; res.end(); return; }
     if (!url.pathname.startsWith(ROUTE)) { res.statusCode = 404; res.end(); return; }
@@ -365,13 +379,13 @@ export function apply(ctx) {
     req.on('error', close);
   };
 
-  // ponytail: SSE 只推送本地插件调用展示数据，浏览器 EventSource 带不了鉴权头，
-  // 故放行匿名；升级路径 = 若将来 SSE 承载敏感数据，改用 withWebAdmission 钩子
+  // 接入 DSH 0.2.3+ 宿主路由准入：auth: 'required' + handler 内 requestRejection fail-closed，
+  // 配合 package.json 的 engines.dsh >=0.2.3 阻断旧版宿主绕过 WebRoute.auth。
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(() => webCtx.webServer.register({
       kind: 'prefix',
       path: ROUTE,
-      auth: 'anonymous',
+      auth: 'required',
       handler: stream,
     }));
   });
