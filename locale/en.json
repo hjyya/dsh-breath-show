@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Breath Forms — Plugin Cast Overlay",
-    "description": "Turns third-party DSH plugin, tool and skill calls into Demon Slayer style breath forms: 14 styles, 108 original move effects, character lines and ultimates. Click a style key for the move menu, use number keys for quick casts, drag the floating orb, per-style sound effects, adjustable effect scale, and settings synced through DSH Config."
+    "description": "Turns third-party DSH plugin, tool and skill calls into Demon Slayer style breath forms: 14 styles and 108 original moves rendered with Three.js WebGL and bloom post-processing, plus character lines and ultimates. Supports move demos, number-key quick casts, a draggable floating orb, per-style sound effects, four quality tiers, dimming and effect-scale controls, and settings synced through DSH Config."
   }
 }

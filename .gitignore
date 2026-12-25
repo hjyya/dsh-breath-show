@@ -1,9 +1,14 @@
 node_modules/
 dist/
 build/
+tmp/
+dev/
 *.log
+*.bak
 .DS_Store
 .env
 .env.*
 *.local
 coverage/
+page-settings.json
+.debug*

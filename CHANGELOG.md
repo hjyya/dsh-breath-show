@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.12] - 2026-12-25
+
+### Added
+
+- Three.js / WebGL 演出舞台：新增 `src/stage3d.js`，使用 `WebGLRenderer` + `UnrealBloomPass` 泛光与自定义合成 pass，输出透明叠加画布；内置粒子图集（22 种形态）与 40 余种招式标志图形。
+- 四档画质：`省电 / 均衡 / 高画质 / 极致`，分别控制内部分辨率、泛光、粒子倍率与帧率上限；持续掉帧时自动降一档并在面板显示当前实际档位。
+- 「出招压暗」滑杆（0%–60%），只作用于刀光特效本身，不影响命中 / 斩获与对白。
+- 对白配置：按角色自定义「羁绊 / 个性 / 口头禅 / 喊招式」台词，保存后立即生效，仅存本页浏览器 `localStorage`。
+- 生效范围可切换为「所有工具」（除默认的仅第三方插件外，也可包含 DSH 内置工具）。
+- 源码拆分与构建：`main.js` 宿主半、`src/client.js` 界面与招式编排、`src/stage3d.js` 渲染器；新增 `build.mjs`（esbuild 将 `src/` 与 `three` 打进单文件 `client.js`）及 `package-lock.json`。安装插件不需要额外依赖。
+- `package.json` 导出入口指向 `main.js`，`index.js` 保留为 `export * from './main.js'` 兼容 shim。
+
+### Changed
+
+- 招式总数核对为 **108 项**（14 种呼吸法），修正此前文档与包描述中的 107 误记；火之神神乐（日）12 项、雷之呼吸 11 项。
+- 每次调用只选 1 种呼吸法、只出一招，不再混播不同呼吸法的特效。
+- 更新 `package.json`、`locale/en.json`、`locale/zh-CN.json` 与 README，补充 Three.js 渲染、画质档位、出招压暗、对白配置等说明。
+- `docs/EFFECTS.md` 中的源码引用更新为 `src/client.js` 与 `src/stage3d.js`。
+
+### Security
+
+- 两条本地路由 `/dsh-breath/stream` 与 `/dshb-config` 均使用 `auth: 'required'`，并在 handler 入口共用 fail-closed 的 `connection.requestRejection(req)` 校验。
+- `package.json` 保留 `engines.dsh >=0.2.3`，阻断会忽略 `WebRoute.auth` 的旧版 DSH 宿主。
+
 ## [1.2.0] - 2026-12-22
 
 ### Added
